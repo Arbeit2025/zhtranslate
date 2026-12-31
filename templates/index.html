@@ -61,6 +61,7 @@
       <pre id="output" class="output">ここに翻訳結果が表示されます。</pre>
       <div class="actions">
         <button id="copy" disabled>コピー</button>
+        <button id="bilingual" disabled>二言語HTMLを保存</button>
         <button id="json" disabled>分析JSON</button>
       </div>
     </div>
@@ -92,7 +93,7 @@ function badge(status){
 }
 function render(data){
   lastResult = data;
-  $('copy').disabled = false; $('json').disabled = false;
+  $('copy').disabled = false; $('bilingual').disabled = false; $('json').disabled = false;
   $('output').textContent = data.translation || '［翻訳なし］';
   $('targetLabel').textContent = data.target_language?.label || '中文';
   $('overall').textContent = data.status;
@@ -113,7 +114,7 @@ function render(data){
 
 function resetResult(){
   lastResult = null;
-  $('copy').disabled = true; $('json').disabled = true;
+  $('copy').disabled = true; $('bilingual').disabled = true; $('json').disabled = true;
   $('targetLabel').textContent = '中文';
   $('docchecks').innerHTML = '';
   $('sentences').innerHTML = '<p class="muted">まだ解析していません。</p>';
@@ -154,7 +155,95 @@ $('clear').onclick = () => {
   $('overall').textContent='IDLE'; $('overall').className='badge idle';
   $('go').disabled=false; $('go').textContent='精密翻訳';
 };
+function buildBilingualHtml(data){
+  const pairs = (data.sentences && data.sentences.length)
+    ? data.sentences
+    : [{source: $('input').value, translation: data.translation || '', backtranslation: '', status: data.status, checks: []}];
+  const sourceLabel = data.source_language?.label || '原文';
+  const targetLabel = data.target_language?.label || '訳文';
+  const firstText = String(pairs[0]?.source || '二言語表示').replace(/\s+/g, ' ').trim();
+  const title = firstText.length > 60 ? firstText.slice(0, 60) + '…' : (firstText || '二言語表示');
+  const savedAt = new Date().toLocaleString('ja-JP');
+  const pairHtml = pairs.map((s, i) => {
+    const checks = (s.checks || []).length
+      ? `<details><summary>検査 ${(s.checks || []).length}件</summary><ul>${s.checks.map(c => `<li><b>${esc(c.code)}</b> ${esc(c.message)}</li>`).join('')}</ul></details>`
+      : '';
+    const back = s.backtranslation
+      ? `<p class="back"><span>逆翻訳</span>${esc(s.backtranslation)}${s.roundtrip_similarity != null ? ` <small>${esc(s.roundtrip_similarity)}%</small>` : ''}</p>`
+      : '';
+    return `<article class="pair">
+      <div class="pair-head"><span>${i + 1}</span><span class="status">${esc(s.status || data.status || '')}</span></div>
+      <p class="source" lang="auto">${esc(s.source)}</p>
+      <p class="translation">${esc(s.translation || '［翻訳保留］')}</p>
+      ${back}${checks}
+    </article>`;
+  }).join('\n');
+  const docChecks = (data.document_checks || []).length
+    ? `<section class="doc-checks"><h2>文書チェック</h2><ul>${data.document_checks.map(c => `<li><b>${esc(c.code)}</b> ${esc(c.message)}</li>`).join('')}</ul></section>`
+    : '';
+  return `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)} | 二言語表示</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#172033;--muted:#667085;--line:#dfe3ea;--accent:#315efb;--soft:#eef3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(860px,calc(100% - 28px));margin:0 auto;padding:34px 0 64px}
+header{margin-bottom:22px}h1{font-size:clamp(24px,5vw,38px);line-height:1.35;margin:0 0 10px;overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:14px}.controls{position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;padding:12px 0;background:var(--bg)}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.pair,.doc-checks{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:14px 0}
+.pair-head{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:700}
+.status{color:var(--accent)}p{margin:8px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.source{color:var(--muted)}.translation{font-size:1.08em;font-weight:650}
+.back{color:var(--muted);font-size:.92em}.back span{display:inline-block;background:var(--soft);border-radius:999px;padding:1px 8px;margin-right:8px;font-size:.82em;font-weight:700}
+details{color:var(--muted);font-size:.9em;margin-top:10px}summary{cursor:pointer}footer{color:var(--muted);font-size:13px;margin-top:28px}
+body[data-mode="translation"] .source,body[data-mode="translation"] .back{display:none}
+body[data-mode="source"] .translation,body[data-mode="source"] .back{display:none}
+@media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#191e29;--ink:#edf1f8;--muted:#a7b0c0;--line:#30394b;--soft:#22315f}}
+@media print{.controls{display:none}body{background:#fff}main{width:100%;padding:0}.pair,.doc-checks{break-inside:avoid}}
+</style>
+</head>
+<body data-mode="bilingual">
+<main>
+<header>
+<h1>${esc(title)}</h1>
+<div class="meta">${esc(sourceLabel)} → ${esc(targetLabel)} ・ ${esc(data.status || '')} ・ 保存日時 ${esc(savedAt)}</div>
+</header>
+<nav class="controls" aria-label="表示切替">
+<button type="button" data-mode="bilingual" aria-pressed="true">二言語</button>
+<button type="button" data-mode="translation" aria-pressed="false">訳文のみ</button>
+<button type="button" data-mode="source" aria-pressed="false">原文のみ</button>
+</nav>
+${pairHtml}
+${docChecks}
+<footer>zhtranslateで保存した二言語表示です。このファイルは外部通信なしでオフライン表示できます。</footer>
+</main>
+<script>
+document.querySelectorAll('[data-mode]').forEach(function(button){
+  button.addEventListener('click',function(){
+    document.body.dataset.mode=button.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(function(item){
+      item.setAttribute('aria-pressed',String(item===button));
+    });
+  });
+});
+<\/script>
+</body>
+</html>`;
+}
 $('copy').onclick = async () => { if(lastResult) await navigator.clipboard.writeText(lastResult.translation || ''); };
+$('bilingual').onclick = () => {
+  if(!lastResult) return;
+  const blob = new Blob([buildBilingualHtml(lastResult)], {type:'text/html;charset=utf-8'});
+  const stamp = new Date().toISOString().slice(0,16).replace(/[-:T]/g, '');
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`zhtranslate-bilingual-${stamp}.html`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),500);
+};
 $('json').onclick = () => {
   if(!lastResult) return;
   const blob = new Blob([JSON.stringify(lastResult,null,2)], {type:'application/json'});
