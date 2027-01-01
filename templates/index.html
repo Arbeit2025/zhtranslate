@@ -193,45 +193,39 @@ function buildBilingualHtml(data){
 main{width:min(860px,calc(100% - 28px));margin:0 auto;padding:34px 0 64px}
 header{margin-bottom:22px}h1{font-size:clamp(24px,5vw,38px);line-height:1.35;margin:0 0 10px;overflow-wrap:anywhere}
 .meta{color:var(--muted);font-size:14px}.controls{position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;padding:12px 0;background:var(--bg)}
-button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.mode-radio{position:absolute;opacity:0;pointer-events:none}
+.controls label{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer}
+#mode-bilingual:checked~main label[for="mode-bilingual"],#mode-translation:checked~main label[for="mode-translation"],#mode-source:checked~main label[for="mode-source"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .pair,.doc-checks{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:14px 0}
 .pair-head{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:700}
 .status{color:var(--accent)}p{margin:8px 0;overflow-wrap:anywhere;white-space:pre-wrap}
 .source{color:var(--muted)}.translation{font-size:1.08em;font-weight:650}
 .back{color:var(--muted);font-size:.92em}.back span{display:inline-block;background:var(--soft);border-radius:999px;padding:1px 8px;margin-right:8px;font-size:.82em;font-weight:700}
 details{color:var(--muted);font-size:.9em;margin-top:10px}summary{cursor:pointer}footer{color:var(--muted);font-size:13px;margin-top:28px}
-body[data-mode="translation"] .source,body[data-mode="translation"] .back{display:none}
-body[data-mode="source"] .translation,body[data-mode="source"] .back{display:none}
+#mode-translation:checked~main .source,#mode-translation:checked~main .back{display:none}
+#mode-source:checked~main .translation,#mode-source:checked~main .back{display:none}
 @media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#191e29;--ink:#edf1f8;--muted:#a7b0c0;--line:#30394b;--soft:#22315f}}
 @media print{.controls{display:none}body{background:#fff}main{width:100%;padding:0}.pair,.doc-checks{break-inside:avoid}}
 </style>
 </head>
-<body data-mode="bilingual">
+<body>
+<input class="mode-radio" type="radio" name="mode" id="mode-bilingual" checked>
+<input class="mode-radio" type="radio" name="mode" id="mode-translation">
+<input class="mode-radio" type="radio" name="mode" id="mode-source">
 <main>
 <header>
 <h1>${esc(title)}</h1>
 <div class="meta">${esc(sourceLabel)} → ${esc(targetLabel)} ・ ${esc(data.status || '')} ・ 保存日時 ${esc(savedAt)}</div>
 </header>
 <nav class="controls" aria-label="表示切替">
-<button type="button" data-mode="bilingual" aria-pressed="true">二言語</button>
-<button type="button" data-mode="translation" aria-pressed="false">訳文のみ</button>
-<button type="button" data-mode="source" aria-pressed="false">原文のみ</button>
+<label for="mode-bilingual">二言語</label>
+<label for="mode-translation">訳文のみ</label>
+<label for="mode-source">原文のみ</label>
 </nav>
 ${pairHtml}
 ${docChecks}
 <footer>zhtranslateで保存した二言語表示です。このファイルは外部通信なしでオフライン表示できます。</footer>
 </main>
-<script>
-document.querySelectorAll('[data-mode]').forEach(function(button){
-  button.addEventListener('click',function(){
-    document.body.dataset.mode=button.dataset.mode;
-    document.querySelectorAll('[data-mode]').forEach(function(item){
-      item.setAttribute('aria-pressed',String(item===button));
-    });
-  });
-});
-<\/script>
 </body>
 </html>`;
 }

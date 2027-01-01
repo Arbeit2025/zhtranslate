@@ -62,6 +62,18 @@ process.stdout.write(exported);
     assert "二言語" in exported
     assert "訳文のみ" in exported
     assert "原文のみ" in exported
+    # Display switching must work without JavaScript (e.g. iOS QuickLook
+    # previews do not run scripts): radio inputs + labels + CSS only.
+    assert "<script" not in exported
+    assert "addEventListener" not in exported
+    for mode in ("bilingual", "translation", "source"):
+        assert f'id="mode-{mode}"' in exported
+        assert f'<label for="mode-{mode}">' in exported
+    assert 'id="mode-bilingual" checked' in exported
+    assert "#mode-translation:checked~main .source" in exported
+    assert "#mode-source:checked~main .translation" in exported
+    # Radios must precede <main> for the sibling selectors to apply.
+    assert exported.index('id="mode-source"') < exported.index("<main>")
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in exported
     assert "译文 &lt;b&gt;太字ではない&lt;/b&gt;" in exported
     assert "確認 &amp; 注意" in exported
